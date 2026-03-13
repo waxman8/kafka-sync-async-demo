@@ -146,8 +146,16 @@ public class ProcessorApp {
                 }
             }
 
-            log.info("Step 2: Sending response to {}", replyTopic);
-            producer.send(finalRecord);
+            final String finalReplyTopic = replyTopic;
+            log.info("Step 2: Sending response to {} with correlationId: {}", finalReplyTopic, request.getId());
+            long start = System.currentTimeMillis();
+            producer.send(finalRecord, (metadata, exception) -> {
+                if (exception != null) {
+                    log.error("Failed to send response", exception);
+                } else {
+                    log.info("Response sent to {} in {}ms", finalReplyTopic, System.currentTimeMillis() - start);
+                }
+            });
         } catch (Exception e) {
             log.error("Error in Step 2", e);
         }

@@ -58,10 +58,14 @@ public class KafkaGateway {
             record.headers().add(new RecordHeader("replyTopic", replyTopic.getBytes()));
 
             log.info("Producing request to {} with correlationId: {}", topic, correlationId);
+            long start = System.currentTimeMillis();
             producer.send(record, (metadata, exception) -> {
                 if (exception != null) {
                     log.error("Failed to produce message", exception);
                     requestTracker.fail(correlationId, exception);
+                } else {
+                    log.info("Message sent to partition {} at offset {} in {}ms", 
+                        metadata.partition(), metadata.offset(), System.currentTimeMillis() - start);
                 }
             });
         } catch (Exception e) {

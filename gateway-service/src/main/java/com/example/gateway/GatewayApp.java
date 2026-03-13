@@ -2,6 +2,7 @@ package com.example.gateway;
 
 import com.example.common.WorkRequest;
 import com.example.common.WorkResponse;
+import com.example.common.KafkaAdminHelper;
 import io.javalin.Javalin;
 import io.javalin.http.HttpStatus;
 import java.util.UUID;
@@ -18,6 +19,9 @@ public class GatewayApp {
     private static final String BOOTSTRAP_SERVERS = System.getenv().getOrDefault("KAFKA_BOOTSTRAP_SERVERS", "localhost:9094");
 
     public static void main(String[] args) {
+        // Ensure topics exist before starting
+        KafkaAdminHelper.ensureTopicsExist(BOOTSTRAP_SERVERS, TOPIC_A, "topic-B");
+
         RequestTracker tracker = new RequestTracker();
         KafkaGateway kafkaGateway = new KafkaGateway(BOOTSTRAP_SERVERS, tracker);
 
