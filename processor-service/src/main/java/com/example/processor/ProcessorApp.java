@@ -31,7 +31,8 @@ public class ProcessorApp {
 
     private final ObjectMapper mapper = new ObjectMapper();
     private final KafkaProducer<String, String> producer;
-    private final ExecutorService executor = Executors.newFixedThreadPool(2, Thread.ofVirtual().factory());
+    private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
+    private final java.util.concurrent.Semaphore semaphore = new java.util.concurrent.Semaphore(100);
 
     public ProcessorApp() {
         this.producer = createProducer();
@@ -80,7 +81,17 @@ public class ProcessorApp {
             while (!Thread.currentThread().isInterrupted()) {
                 ConsumerRecords<String, String> records = consumer.poll(Duration.ofMillis(100));
                 for (ConsumerRecord<String, String> record : records) {
-                    processor.accept(record);
+                    // Block the consumer poll loop if 100 tasks are already in flight
+                    semaphore.acquire();
+
+                    executor.submit(() -> {
+                        try {
+                            processor.accept(record);
+                        } finally {
+                            // Release when the work is complete to allow the next poll() to proceed
+                            semaphore.release();
+                        }
+                    });
                 }
             }
         } catch (Exception e) {
